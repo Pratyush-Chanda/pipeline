@@ -1,10 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
-import { appRouter, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious } from "./routers";
+import { appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
 const context = { user: null, req: {} as TrpcContext["req"], res: {} as TrpcContext["res"] } satisfies TrpcContext;
 
 describe("invidious mirror proxy", () => {
+  it("uses a runtime-safe AbortController timeout for upstream requests", async () => {
+    const fetchMock = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return Response.json({ ok: true });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchWithTimeout("https://example.test", {}, 1000)).resolves.toMatchObject({ status: 200 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it("reports zero-key configuration without returning a mirror or secret", async () => {
     const result = await appRouter.createCaller(context).invidious.config();
     expect(result).toEqual({ configured: true, requiresApiKey: false });

@@ -8,7 +8,7 @@ const vercelConfig = JSON.parse(
   buildCommand?: string;
   outputDirectory?: string;
   rewrites?: Array<{ source?: string; destination?: string }>;
-  functions?: Record<string, { maxDuration?: number }>;
+  functions?: Record<string, { runtime?: string; maxDuration?: number }>;
 };
 
 describe("Vercel static deployment configuration", () => {
@@ -25,6 +25,7 @@ describe("Vercel static deployment configuration", () => {
   });
 
   it("registers the same-origin tRPC backend function", () => {
+    expect(vercelConfig.functions?.["api/index.ts"]?.runtime).toBe("nodejs20.x");
     expect(vercelConfig.functions?.["api/index.ts"]?.maxDuration).toBe(60);
     expect(vercelConfig.rewrites).toContainEqual({
       source: "/api/trpc",

@@ -191,3 +191,5 @@
 - [ ] Exclude `/api/*` from the SPA fallback rewrite so Vercel tRPC requests reach the catch-all function instead of returning `index.html`.
 - [ ] Replace the unregistered dynamic Vercel API route with a concrete `/api/trpc` function and nested-procedure rewrite, then verify it live in the browser.
 - [ ] Use a concrete top-level `/api/index.ts` Vercel function plus explicit `/api/trpc` rewrites if nested function routing remains unavailable.
+- [x] Replace direct `AbortSignal.timeout` calls in Invidious proxy requests with a runtime-safe AbortController timeout helper for Vercel Node execution.
+- [x] Pin the Vercel function to a Node runtime with built-in fetch support and add regression coverage for the timeout helper.

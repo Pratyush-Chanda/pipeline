@@ -12,12 +12,23 @@ const selectedMirror = z.string().url().refine(value => new URL(value).protocol 
 const page = z.number().int().min(1).max(20).optional();
 
 function clean(value: string) { return value.replace(/\/$/, ""); }
+
+export async function fetchWithTimeout(input: string | URL, init: RequestInit = {}, timeoutMs = 10_000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function parseMirrorRow(row: DirectoryRow): Mirror | null { const [name, meta] = row; if (!meta?.uri || meta.type !== "https") return null; const monitor = meta.monitor; return { name, uri: clean(meta.uri), region: meta.region, flag: meta.flag, uptime: monitor?.uptime, down: monitor?.down, api: meta.api, cors: meta.cors, published: meta.published, lastStatus: monitor?.last_status }; }
 export function rankMirrors(mirrors: Mirror[]): Mirror[] { return mirrors.filter(item => item.published !== false && item.down !== true && item.api !== false && (item.uptime ?? 0) >= 90).sort((a, b) => (b.uptime ?? 0) - (a.uptime ?? 0)); }
 
 async function fetchDirectory(): Promise<Mirror[]> {
   if (directoryCache && directoryCache.expires > Date.now()) return directoryCache.mirrors;
-  const response = await fetch("https://api.invidious.io/instances.json?sort_by=type,users", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  const response = await fetchWithTimeout("https://api.invidious.io/instances.json?sort_by=type,users", { headers: { accept: "application/json" } }, 8000);
   if (!response.ok) throw new Error("Mirror directory unavailable");
   const rows = await response.json() as DirectoryRow[];
   const mirrors = rows.map(parseMirrorRow).filter((item): item is Mirror => Boolean(item)).filter(item => item.published !== false && item.down !== true).slice(0, 30);
@@ -25,8 +36,8 @@ async function fetchDirectory(): Promise<Mirror[]> {
   return mirrors;
 }
 
-async function checkMirror(mirror: Mirror): Promise<Mirror> { const started = Date.now(); try { const response = await fetch(`${mirror.uri}/api/v1/stats`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(5000) }); return { ...mirror, latencyMs: Date.now() - started, lastStatus: response.status, healthy: response.ok }; } catch { return { ...mirror, latencyMs: Date.now() - started, healthy: false }; } }
-async function checkWebMirror(mirror: Mirror): Promise<Mirror> { const started = Date.now(); try { const response = await fetch(`${mirror.uri}/`, { headers: { accept: "text/html", "user-agent": "pipeline/1.0" }, signal: AbortSignal.timeout(5000) }); return { ...mirror, webLatencyMs: Date.now() - started, webHealthy: response.ok }; } catch { return { ...mirror, webLatencyMs: Date.now() - started, webHealthy: false }; } }
+async function checkMirror(mirror: Mirror): Promise<Mirror> { const started = Date.now(); try { const response = await fetchWithTimeout(`${mirror.uri}/api/v1/stats`, { headers: { accept: "application/json" } }, 5000); return { ...mirror, latencyMs: Date.now() - started, lastStatus: response.status, healthy: response.ok }; } catch { return { ...mirror, latencyMs: Date.now() - started, healthy: false }; } }
+async function checkWebMirror(mirror: Mirror): Promise<Mirror> { const started = Date.now(); try { const response = await fetchWithTimeout(`${mirror.uri}/`, { headers: { accept: "text/html", "user-agent": "pipeline/1.0" } }, 5000); return { ...mirror, webLatencyMs: Date.now() - started, webHealthy: response.ok }; } catch { return { ...mirror, webLatencyMs: Date.now() - started, webHealthy: false }; } }
 
 async function chooseMirror(manual?: string): Promise<{ mirror: Mirror; candidates: Mirror[] }> {
   if (!manual && autoMirrorCache && autoMirrorCache.expires > Date.now()) return { mirror: autoMirrorCache.mirror, candidates: autoMirrorCache.candidates };
@@ -47,7 +58,7 @@ export async function requestWithFallback<T>(mirrors: Mirror[], request: (mirror
 export function normalizeMediaUrls<T>(value: T, mirrorUri: string): T { if (Array.isArray(value)) return value.map(item => normalizeMediaUrls(item, mirrorUri)) as T; if (!value || typeof value !== "object") return value; const result = { ...(value as Record<string, unknown>) }; for (const [key, item] of Object.entries(result)) { if (typeof item === "string" && ["url", "hlsUrl", "dashUrl", "thumbnail", "playlistThumbnail"].includes(key) && item.startsWith("/")) result[key] = new URL(item, mirrorUri).toString(); else if (item && typeof item === "object") result[key] = normalizeMediaUrls(item, mirrorUri); } return result as T; }
 
 async function invidious<T>(path: string, params?: Record<string, string | number | undefined>, manual?: string): Promise<T> {
-  const requestFrom = async (selection: { mirror: Mirror; candidates: Mirror[] }) => { const attempts = [selection.mirror, ...selection.candidates.filter(item => item.uri !== selection.mirror.uri)].slice(0, 8); return requestWithFallback(attempts, async mirror => { const url = new URL(`${mirror.uri}/api/v1${path}`); Object.entries(params ?? {}).forEach(([key, value]) => value !== undefined && url.searchParams.set(key, String(value))); const response = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000) }); if (!response.ok) throw new Error("upstream"); if (!manual) autoMirrorCache = { expires: Date.now() + 2 * 60_000, mirror, candidates: selection.candidates }; return normalizeMediaUrls(await response.json() as T, mirror.uri); }); };
+  const requestFrom = async (selection: { mirror: Mirror; candidates: Mirror[] }) => { const attempts = [selection.mirror, ...selection.candidates.filter(item => item.uri !== selection.mirror.uri)].slice(0, 8); return requestWithFallback(attempts, async mirror => { const url = new URL(`${mirror.uri}/api/v1${path}`); Object.entries(params ?? {}).forEach(([key, value]) => value !== undefined && url.searchParams.set(key, String(value))); const response = await fetchWithTimeout(url, { headers: { accept: "application/json" } }, 12000); if (!response.ok) throw new Error("upstream"); if (!manual) autoMirrorCache = { expires: Date.now() + 2 * 60_000, mirror, candidates: selection.candidates }; return normalizeMediaUrls(await response.json() as T, mirror.uri); }); };
   try { return await requestFrom(await chooseMirror(manual)); } catch (error) { if (manual) throw error; resetMirrorCaches(); return requestFrom(await chooseMirror()); }
 }
 
