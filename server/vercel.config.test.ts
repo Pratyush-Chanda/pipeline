@@ -5,11 +5,17 @@ import { describe, expect, it } from "vitest";
 const vercelConfig = JSON.parse(
   readFileSync(fileURLToPath(new URL("../vercel.json", import.meta.url)), "utf8"),
 ) as {
+
   buildCommand?: string;
   outputDirectory?: string;
   rewrites?: Array<{ source?: string; destination?: string }>;
   functions?: Record<string, { runtime?: string; maxDuration?: number }>;
 };
+
+const apiEntry = readFileSync(
+  fileURLToPath(new URL("../api/index.ts", import.meta.url)),
+  "utf8",
+);
 
 describe("Vercel static deployment configuration", () => {
   it("builds and serves the Vite client output", () => {
@@ -22,6 +28,11 @@ describe("Vercel static deployment configuration", () => {
       source: "/((?!api(?:/|$)).*)",
       destination: "/index.html",
     });
+  });
+
+  it("exports a valid Express serverless entry", () => {
+    expect(apiEntry).toContain('import express from "express";');
+    expect(apiEntry).toContain("export default app;");
   });
 
   it("registers the same-origin tRPC backend function", () => {

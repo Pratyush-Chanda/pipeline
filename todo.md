@@ -184,12 +184,13 @@
 
 ## Vercel backend path follow-up
 
-- [ ] Add a Vercel-compatible server entrypoint for the existing tRPC/Invidious proxy.
-- [ ] Route the deployed client’s API requests to the same-origin Vercel backend when available, while preserving GitHub Pages external-origin support.
+- [x] Add a Vercel-compatible server entrypoint for the existing tRPC/Invidious proxy.
+- [x] Route the deployed client’s API requests to the same-origin Vercel backend when available, while preserving GitHub Pages external-origin support.
 - [ ] Verify mirror discovery, search, watch, and settings through the deployed browser after the backend path is live.
+- [ ] Re-deploy and verify that the repaired top-level Vercel function returns tRPC JSON for `/api/trpc` requests.
 - [ ] Re-run tests/build and save the final production verification checkpoint.
-- [ ] Exclude `/api/*` from the SPA fallback rewrite so Vercel tRPC requests reach the catch-all function instead of returning `index.html`.
-- [ ] Replace the unregistered dynamic Vercel API route with a concrete `/api/trpc` function and nested-procedure rewrite, then verify it live in the browser.
-- [ ] Use a concrete top-level `/api/index.ts` Vercel function plus explicit `/api/trpc` rewrites if nested function routing remains unavailable.
+- [x] Exclude `/api/*` from the SPA fallback rewrite so Vercel tRPC requests reach the catch-all function instead of returning `index.html`.
+- [x] Replace the failed dynamic Vercel route with a concrete top-level `api/index.ts` function and explicit `/api/trpc` rewrites; nested routing was abandoned after live 404s.
+- [x] Use a concrete top-level `/api/index.ts` Vercel function plus explicit `/api/trpc` rewrites if nested function routing remains unavailable.
 - [x] Replace direct `AbortSignal.timeout` calls in Invidious proxy requests with a runtime-safe AbortController timeout helper for Vercel Node execution.
 - [x] Pin the Vercel function to a Node runtime with built-in fetch support and add regression coverage for the timeout helper.
