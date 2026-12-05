@@ -18,6 +18,10 @@ Create a GitHub repository, add this project as its contents, and push the defau
 
 Subscriptions, saved items, and watch history are intentionally local to this browser; no cloud account or remote profile is required.
 
+## Continuous integration
+
+Every push and pull request runs the same verification pipeline on Node.js 24: frozen pnpm dependency installation, TypeScript checking, Vitest, the production server/client build, and a GitHub Pages client build. The workflow is defined in `.github/workflows/ci.yml`.
+
 ## Included routes
 
 | Route | Purpose |
