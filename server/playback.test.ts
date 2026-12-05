@@ -7,6 +7,19 @@ describe("playback stream selection", () => {
     expect(streams).toEqual([{ url: "https://cdn/720.mp4", label: "720p", container: "mp4" }, { url: "https://cdn/1080.mp4", label: "1080p", container: "mp4" }]);
   });
 
+  it("rejects insecure, relative, or invalid media URLs", () => {
+    expect(getPlayableStreams({
+      formatStreams: [
+        { url: "http://cdn.example/video.mp4" },
+        { url: "javascript:alert(1)" },
+        { url: "/relative/video.mp4" },
+        { url: "https://cdn.example/video.mp4" },
+      ],
+    })).toEqual([
+      { url: "https://cdn.example/video.mp4", label: "Standard", container: "video" },
+    ]);
+  });
+
   it("returns no stream when Invidious provides only video-only adaptive formats", () => {
     expect(getPlayableStreams({ adaptiveFormats: [{ url: "https://cdn/video-only", type: "video/mp4", qualityLabel: "1080p" }] })).toEqual([]);
   });

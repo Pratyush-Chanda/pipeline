@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious } from "./routers";
+import { appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious, normalizeMirrorUri } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
 const context = { user: null, req: {} as TrpcContext["req"], res: {} as TrpcContext["res"] } satisfies TrpcContext;
 
 describe("invidious mirror proxy", () => {
-  it("uses a runtime-safe AbortController timeout for upstream requests", async () => {
+  it("uses an AbortSignal timeout that remains attached to the request for upstream requests", async () => {
     const fetchMock = vi.fn(async (_input: string | URL, init?: RequestInit) => {
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       return Response.json({ ok: true });
@@ -42,9 +42,57 @@ describe("invidious mirror proxy", () => {
   it("normalizes typed search results and retries video search without type", async () => {
     expect(normalizeSearchResults([{ authorId: "channel", author: "Creator" }, { playlistId: "playlist", playlistTitle: "Queue" }, { videoId: "video", title: "Clip" }])).toMatchObject([{ type: "channel", title: "Creator" }, { type: "playlist", title: "Queue" }, { type: "video", title: "Clip" }]);
     resetMirrorCaches();
-    vi.stubGlobal("fetch", vi.fn(async (input: URL | string) => { const url = String(input); if (url.includes("instances.json")) return Response.json([]); if (url.endsWith("/api/v1/stats")) return Response.json({ version: "test" }); if (url.includes("/api/v1/search") && url.includes("type=video")) return new Response("unsupported", { status: 400 }); return Response.json([{ videoId: "video", title: "Clip" }]); }));
+    vi.stubGlobal("fetch", vi.fn(async (input: URL | string) => { const url = String(input); if (url.includes("instances.json")) return Response.json([["manual.example", { uri: "https://manual.example", type: "https", published: true, monitor: { uptime: 99, down: false, last_status: 200 } }]]); if (url.endsWith("/api/v1/stats")) return Response.json({ version: "test" }); if (url.includes("/api/v1/search") && url.includes("type=video")) return new Response("unsupported", { status: 400 }); return Response.json([{ videoId: "video", title: "Clip" }]); }));
     const result = await searchInvidious("music", 1, "video", "https://manual.example");
     expect(result).toMatchObject([{ videoId: "video", type: "video" }]);
+    vi.unstubAllGlobals();
+    resetMirrorCaches();
+  });
+
+
+  it("accepts only public HTTPS origins, not arbitrary URL forms", () => {
+    expect(normalizeMirrorUri("https://invidious.example/")).toBe("https://invidious.example");
+    expect(normalizeMirrorUri("https://INVIDIOUS.EXAMPLE.:443/")).toBe("https://invidious.example");
+    expect(normalizeMirrorUri("http://invidious.example")).toBeNull();
+    expect(normalizeMirrorUri("https://user:pass@invidious.example")).toBeNull();
+    expect(normalizeMirrorUri("https://invidious.example/custom/path")).toBeNull();
+    expect(normalizeMirrorUri("https://invidious.example/?q=test")).toBeNull();
+    expect(normalizeMirrorUri("https://127.0.0.1")).toBeNull();
+    expect(normalizeMirrorUri("https://localhost")).toBeNull();
+    expect(normalizeMirrorUri("https://service.local")).toBeNull();
+  });
+
+  it("rejects manual mirrors that are not in the public directory", async () => {
+    resetMirrorCaches();
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: URL | string) => {
+      const url = String(input);
+      requested.push(url);
+      if (url.includes("instances.json")) return Response.json([["listed.example", { uri: "https://listed.example", type: "https", published: true, monitor: { uptime: 99, down: false, last_status: 200 } }]]);
+      if (url.endsWith("/api/v1/stats")) return Response.json({ version: "test" });
+      if (url.includes("listed.example/api/v1/popular")) return Response.json([{ videoId: "listed" }]);
+      return new Response("not found", { status: 404 });
+    }));
+
+    const result = await appRouter.createCaller(context).invidious.popular({ region: "US", mirror: "https://attacker.example" });
+    expect(result).toEqual([{ videoId: "listed" }]);
+    expect(requested.some((url) => url.includes("attacker.example"))).toBe(false);
+
+    vi.unstubAllGlobals();
+    resetMirrorCaches();
+  });
+
+  it("rejects mirror-selection requests for hosts absent from the directory", async () => {
+    resetMirrorCaches();
+    vi.stubGlobal("fetch", vi.fn(async (input: URL | string) => {
+      if (String(input).includes("instances.json")) return Response.json([["listed.example", { uri: "https://listed.example", type: "https", published: true }]]);
+      throw new Error("unexpected request");
+    }));
+
+    await expect(
+      appRouter.createCaller(context).invidious.selectMirror({ uri: "https://unlisted.example" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
     vi.unstubAllGlobals();
     resetMirrorCaches();
   });

@@ -33,10 +33,11 @@ describe("Vercel static deployment configuration", () => {
   it("exports a valid Express serverless entry", () => {
     expect(apiEntry).toContain('import express from "express";');
     expect(apiEntry).toContain("export default app;");
+    expect(apiEntry).toContain('app.disable("x-powered-by")');
   });
 
   it("registers the same-origin tRPC backend function", () => {
-    expect(vercelConfig.functions?.["api/index.ts"]?.runtime).toBe("nodejs20.x");
+    expect(vercelConfig.functions?.["api/index.ts"]?.runtime).toBe("nodejs24.x");
     expect(vercelConfig.functions?.["api/index.ts"]?.maxDuration).toBe(60);
     expect(vercelConfig.rewrites).toContainEqual({
       source: "/api/trpc",

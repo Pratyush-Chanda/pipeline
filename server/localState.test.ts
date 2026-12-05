@@ -6,6 +6,8 @@ describe("local collection helpers", () => {
   it("reads valid entries and recovers from malformed storage", () => {
     expect(readLocal(storage("[{\"id\":\"a\"}]"), "items")).toEqual([{ id: "a" }]);
     expect(readLocal(storage("not-json"), "items")).toEqual([]);
+    expect(readLocal(storage(JSON.stringify({ id: "not-an-array" })), "items")).toEqual([]);
+    expect(readLocal(storage("null"), "items")).toEqual([]);
   });
   it("upserts newest entries, deduplicates, and caps history", () => {
     expect(upsertLocal([{ id: "a" }, { id: "b" }], { id: "a", title: "new" })).toEqual([{ id: "a", title: "new" }, { id: "b" }]);
