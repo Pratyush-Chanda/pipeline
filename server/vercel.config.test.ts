@@ -63,7 +63,8 @@ describe("Vercel deployment configuration", () => {
 
   it("does not use tsconfig path aliases in the server runtime import graph", () => {
     for (const source of serverRuntimeModules) {
-      expect(source).not.toMatch(/from\\s+["']@shared\\//);
+      expect(source).not.toContain('from "@shared/');
+      expect(source).not.toContain("from '@shared/");
     }
   });
 });
