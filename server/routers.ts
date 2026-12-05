@@ -20,6 +20,7 @@ type Mirror = {
   latencyMs?: number;
   healthy?: boolean;
   webHealthy?: boolean;
+  webFrameable?: boolean;
   webLatencyMs?: number;
 };
 
@@ -265,6 +266,24 @@ async function checkMirror(mirror: Mirror): Promise<Mirror> {
   }
 }
 
+/**
+ * True when a page's response headers allow it to be embedded in another
+ * site's iframe. Many Invidious instances send `X-Frame-Options` or
+ * `Content-Security-Policy: frame-ancestors 'none'`, which makes the browser
+ * refuse to render them inside the watch-page fallback frame.
+ */
+export function allowsFraming(headers: Pick<Headers, "get">): boolean {
+  if (headers.get("x-frame-options")) return false;
+  const csp = headers.get("content-security-policy");
+  if (!csp) return true;
+  for (const directive of csp.split(",").flatMap((part) => part.split(";"))) {
+    const [name, ...sources] = directive.trim().split(/\s+/);
+    if (name?.toLowerCase() !== "frame-ancestors") continue;
+    return sources.some((source) => ["*", "https:", "https://*"].includes(source.toLowerCase()));
+  }
+  return true;
+}
+
 async function checkWebMirror(mirror: Mirror): Promise<Mirror> {
   const started = Date.now();
   try {
@@ -280,6 +299,7 @@ async function checkWebMirror(mirror: Mirror): Promise<Mirror> {
       ...mirror,
       webLatencyMs: Date.now() - started,
       webHealthy: response.ok,
+      webFrameable: response.ok ? allowsFraming(response.headers) : undefined,
     };
     await response.body?.cancel().catch(() => undefined);
     return checked;

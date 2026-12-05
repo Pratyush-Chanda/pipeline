@@ -193,6 +193,17 @@ async function checkMirror(mirror) {
     };
   }
 }
+function allowsFraming(headers) {
+  if (headers.get("x-frame-options")) return false;
+  const csp = headers.get("content-security-policy");
+  if (!csp) return true;
+  for (const directive of csp.split(",").flatMap((part) => part.split(";"))) {
+    const [name, ...sources] = directive.trim().split(/\s+/);
+    if (name?.toLowerCase() !== "frame-ancestors") continue;
+    return sources.some((source) => ["*", "https:", "https://*"].includes(source.toLowerCase()));
+  }
+  return true;
+}
 async function checkWebMirror(mirror) {
   const started = Date.now();
   try {
@@ -207,7 +218,8 @@ async function checkWebMirror(mirror) {
     const checked = {
       ...mirror,
       webLatencyMs: Date.now() - started,
-      webHealthy: response.ok
+      webHealthy: response.ok,
+      webFrameable: response.ok ? allowsFraming(response.headers) : void 0
     };
     await response.body?.cancel().catch(() => void 0);
     return checked;

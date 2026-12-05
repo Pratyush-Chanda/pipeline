@@ -6,6 +6,13 @@ import { directProcedures } from "./invidiousDirect";
 
 const PREFER_DIRECT_MS = 5 * 60_000;
 
+/**
+ * Video metadata carries stream URLs that Google ties to the IP address that
+ * requested them. Fetched through the server they would only play from the
+ * server's IP, so these procedures always go to the browser first.
+ */
+const DIRECT_FIRST = new Set(["invidious.video"]);
+
 type Options = { url: string };
 
 function isInputError(error: unknown): boolean {
@@ -59,11 +66,21 @@ export function directFallbackLink({ url }: Options): TRPCLink<AppRouter> {
           unsubscribe = () => sub.unsubscribe();
         };
 
-        if (Date.now() < preferDirectUntil) {
+        if (DIRECT_FIRST.has(op.path) || Date.now() < preferDirectUntil) {
           // Direct first; if the browser path fails too, try the server once.
           direct(op.input, url)
             .then((data) => {
               if (cancelled) return;
+              if ((data as { unavailable?: boolean } | null)?.unavailable) {
+                // Browser could not load it; let the server try, but keep this answer as the floor.
+                runServer((error) => {
+                  if (cancelled) return;
+                  observer.next({ result: { type: "data", data }, context: op.context } as never);
+                  observer.complete();
+                  void error;
+                });
+                return;
+              }
               observer.next({ result: { type: "data", data }, context: op.context } as never);
               observer.complete();
             })

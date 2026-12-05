@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPlayableStreams } from "../client/src/lib/playback";
+import { getPlayableStreams, nextStreamAfterError } from "../client/src/lib/playback";
 
 describe("playback stream selection", () => {
   it("prefers playable progressive streams and removes duplicate URLs", () => {
@@ -22,5 +22,15 @@ describe("playback stream selection", () => {
 
   it("returns no stream when Invidious provides only video-only adaptive formats", () => {
     expect(getPlayableStreams({ adaptiveFormats: [{ url: "https://cdn/video-only", type: "video/mp4", qualityLabel: "1080p" }] })).toEqual([]);
+  });
+});
+
+describe("nextStreamAfterError", () => {
+  it("advances through every stream before giving up", () => {
+    expect(nextStreamAfterError(0, 3)).toBe(1);
+    expect(nextStreamAfterError(1, 3)).toBe(2);
+    expect(nextStreamAfterError(2, 3)).toBeNull();
+    expect(nextStreamAfterError(0, 1)).toBeNull();
+    expect(nextStreamAfterError(0, 0)).toBeNull();
   });
 });

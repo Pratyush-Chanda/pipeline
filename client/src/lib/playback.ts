@@ -41,3 +41,11 @@ export function getPlayableStreams(data: StreamLike): PlaybackStream[] {
     (item, index, all) => all.findIndex((other) => other.url === item.url) === index,
   );
 }
+
+/**
+ * After a stream fails to load, returns the index of the next stream to try,
+ * or null when every stream has been tried and the page should fall back.
+ */
+export function nextStreamAfterError(selected: number, total: number): number | null {
+  return selected + 1 < total ? selected + 1 : null;
+}

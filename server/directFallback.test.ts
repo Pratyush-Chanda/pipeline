@@ -161,4 +161,47 @@ describe("directFallbackLink", () => {
       /No healthy Invidious mirror/,
     );
   });
+
+  it("fetches video metadata from the browser first so stream URLs match the visitor's IP", async () => {
+    const serverCalls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = String(input);
+        if (url.startsWith("https://app.example")) {
+          serverCalls.push(url);
+          return json([{ result: { data: { json: { videoId: "abc", unavailable: true } } } }]);
+        }
+        if (url.startsWith("https://api.invidious.io")) return json([row("open.example")]);
+        if (url.startsWith("https://open.example/api/v1/videos/abc"))
+          return json({ videoId: "abc", title: "T", formatStreams: [{ url: "https://cdn.example/v.mp4" }] });
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+    const client = createTRPCClient<AppRouter>({
+      links: [directFallbackLink({ url: "https://app.example/api/trpc" })],
+    });
+    const video = (await client.invidious.video.query({ id: "abc" })) as { title: string; unavailable?: boolean };
+    expect(video.title).toBe("T");
+    expect(video.unavailable).toBeUndefined();
+    expect(serverCalls).toEqual([]);
+  });
+
+  it("asks the server when the browser cannot load the video, and keeps the unavailable marker if both fail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = String(input);
+        if (url.startsWith("https://app.example"))
+          return json([{ result: { data: { json: { videoId: "abc", unavailable: true } } } }]);
+        if (url.startsWith("https://api.invidious.io")) return json([row("blocked.example")]);
+        return anubisHtml();
+      }),
+    );
+    const client = createTRPCClient<AppRouter>({
+      links: [directFallbackLink({ url: "https://app.example/api/trpc" })],
+    });
+    const video = (await client.invidious.video.query({ id: "abc" })) as { unavailable?: boolean };
+    expect(video.unavailable).toBe(true);
+  });
 });

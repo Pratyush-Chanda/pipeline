@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious, normalizeMirrorUri } from "./routers";
+import { allowsFraming, appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious, normalizeMirrorUri } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
 const context = { req: {} as TrpcContext["req"], res: {} as TrpcContext["res"] } satisfies TrpcContext;
@@ -122,5 +122,27 @@ describe("invidious mirror proxy", () => {
     expect(result).toEqual([{ videoId: "fallback" }]);
     vi.unstubAllGlobals();
     resetMirrorCaches();
+  });
+});
+
+describe("allowsFraming", () => {
+  const headers = (init: Record<string, string>) => new Headers(init);
+
+  it("allows pages with no framing restrictions", () => {
+    expect(allowsFraming(headers({}))).toBe(true);
+    expect(allowsFraming(headers({ "content-security-policy": "default-src 'self'" }))).toBe(true);
+  });
+
+  it("rejects X-Frame-Options and restrictive frame-ancestors", () => {
+    expect(allowsFraming(headers({ "x-frame-options": "DENY" }))).toBe(false);
+    expect(allowsFraming(headers({ "x-frame-options": "SAMEORIGIN" }))).toBe(false);
+    expect(allowsFraming(headers({ "content-security-policy": "default-src 'self'; frame-ancestors 'none'" }))).toBe(false);
+    expect(allowsFraming(headers({ "content-security-policy": "frame-ancestors 'self'" }))).toBe(false);
+    expect(allowsFraming(headers({ "content-security-policy": "frame-ancestors https://other.example" }))).toBe(false);
+  });
+
+  it("allows wildcard frame-ancestors", () => {
+    expect(allowsFraming(headers({ "content-security-policy": "frame-ancestors *" }))).toBe(true);
+    expect(allowsFraming(headers({ "content-security-policy": "default-src 'self'; frame-ancestors https:" }))).toBe(true);
   });
 });

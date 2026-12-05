@@ -43,4 +43,16 @@ describe("pipeline navigation and upstream URL helpers", () => {
     const normalized = normalizeMediaUrls({ formatStreams: [{ url: "/videoplayback?sig=1" }], videoThumbnails: [{ url: "/vi/id/hqdefault.jpg" }], authorUrl: "/channel/chan" }, "https://mirror.example");
     expect(normalized).toMatchObject({ formatStreams: [{ url: "https://mirror.example/videoplayback?sig=1" }], videoThumbnails: [{ url: "https://mirror.example/vi/id/hqdefault.jpg" }], authorUrl: "/channel/chan" });
   });
+
+  it("skips web mirrors that forbid embedding", () => {
+    expect(
+      chooseWebMirror([
+        { uri: "https://noframe.example", webHealthy: true, webFrameable: false },
+        { uri: "https://frame.example", webHealthy: true, webFrameable: true },
+      ]),
+    ).toBe("https://frame.example");
+    expect(chooseWebMirror([{ uri: "https://noframe.example", webHealthy: true, webFrameable: false }])).toBeNull();
+    // Older results without the flag stay selectable.
+    expect(chooseWebMirror([{ uri: "https://legacy.example", webHealthy: true }])).toBe("https://legacy.example");
+  });
 });
