@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink } from "@trpc/client";
 import { createRoot } from "react-dom/client";
-import superjson from "superjson";
 import App from "./App";
 import "./index.css";
 import { getRuntimeApiOrigin, getTrpcUrl, isGitHubPagesBuild } from "./lib/apiOrigin";
+import { directFallbackLink } from "./lib/directFallbackLink";
 import { trpc } from "./lib/trpc";
 
 const queryClient = new QueryClient();
@@ -23,12 +22,7 @@ queryClient.getMutationCache().subscribe(event => {
 });
 
 const trpcClient = trpc.createClient({
-  links: [
-    httpBatchLink({
-      url: trpcUrl,
-      transformer: superjson,
-    }),
-  ],
+  links: [directFallbackLink({ url: trpcUrl })],
 });
 
 createRoot(document.getElementById("root")!).render(

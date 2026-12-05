@@ -7,6 +7,38 @@ import { isIP } from "node:net";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+// server/invidiousShared.ts
+function normalizeMediaUrls(value, mirrorUri) {
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeMediaUrls(item, mirrorUri));
+  }
+  if (!value || typeof value !== "object") return value;
+  const result = { ...value };
+  for (const [key, item] of Object.entries(result)) {
+    if (typeof item === "string" && ["url", "hlsUrl", "dashUrl", "thumbnail", "playlistThumbnail"].includes(key) && item.startsWith("/")) {
+      result[key] = new URL(item, mirrorUri).toString();
+    } else if (item && typeof item === "object") {
+      result[key] = normalizeMediaUrls(item, mirrorUri);
+    }
+  }
+  return result;
+}
+function normalizeSearchResults(items) {
+  return items.filter((item) => item && typeof item === "object").map((item) => {
+    const value = { ...item };
+    if (!value.type) {
+      value.type = value.playlistId ? "playlist" : value.authorId && !value.videoId ? "channel" : "video";
+    }
+    if (value.type === "channel" && !value.title && value.author) {
+      value.title = value.author;
+    }
+    if (value.type === "playlist" && !value.title && value.playlistTitle) {
+      value.title = value.playlistTitle;
+    }
+    return value;
+  });
+}
+
 // server/_core/trpc.ts
 import { initTRPC } from "@trpc/server";
 import superjson from "superjson";
@@ -246,21 +278,6 @@ async function requestWithFallback(mirrors, request) {
     "No healthy Invidious mirror could serve this request. Try again shortly."
   );
 }
-function normalizeMediaUrls(value, mirrorUri) {
-  if (Array.isArray(value)) {
-    return value.map((item) => normalizeMediaUrls(item, mirrorUri));
-  }
-  if (!value || typeof value !== "object") return value;
-  const result = { ...value };
-  for (const [key, item] of Object.entries(result)) {
-    if (typeof item === "string" && ["url", "hlsUrl", "dashUrl", "thumbnail", "playlistThumbnail"].includes(key) && item.startsWith("/")) {
-      result[key] = new URL(item, mirrorUri).toString();
-    } else if (item && typeof item === "object") {
-      result[key] = normalizeMediaUrls(item, mirrorUri);
-    }
-  }
-  return result;
-}
 async function invidious(path, params, manual) {
   const requestFrom = async (selection) => {
     const attempts = [
@@ -307,21 +324,6 @@ function isUnsupportedTypedSearch(error) {
   return error instanceof AggregateError && error.errors.length > 0 && error.errors.every(
     (item) => item instanceof UpstreamHttpError && (item.status === 400 || item.status === 422)
   );
-}
-function normalizeSearchResults(items) {
-  return items.filter((item) => item && typeof item === "object").map((item) => {
-    const value = { ...item };
-    if (!value.type) {
-      value.type = value.playlistId ? "playlist" : value.authorId && !value.videoId ? "channel" : "video";
-    }
-    if (value.type === "channel" && !value.title && value.author) {
-      value.title = value.author;
-    }
-    if (value.type === "playlist" && !value.title && value.playlistTitle) {
-      value.title = value.playlistTitle;
-    }
-    return value;
-  });
 }
 async function searchInvidious(query, currentPage, type, manual) {
   try {

@@ -12,6 +12,10 @@ The watch page prefers direct media returned by Invidious and falls back only to
 
 Use Node.js 24.x and pnpm 10.x (`pnpm dev` and the build scripts use `cross-env`, so they also work in native Windows shells). Install dependencies with `pnpm install`, then start the app with `pnpm dev`. No API key or `INVIDIOUS_API` value is required. The server automatically discovers public mirrors and falls back to a healthy candidate when the preferred mirror cannot respond. After changing anything under `server/`, run `pnpm build:api` to regenerate the committed Vercel function bundle (`api/trpc/[procedure].js`). Run `pnpm check`, `pnpm test`, and `pnpm build` before committing changes.
 
+## Mirror access and the browser fallback
+
+Public Invidious instances often refuse requests from cloud datacenter IPs (HTTP 401/403 or a bot-protection page such as Anubis), so the Vercel function can end up with "No healthy Invidious mirror". For mirror data queries (popular, trending, search, video, channel, playlist) the client therefore tries the server first and, if the server cannot reach any mirror, repeats the same request from the visitor's browser against CORS-enabled mirrors listed in the public directory (`client/src/lib/invidiousDirect.ts`, wired in by `directFallbackLink.ts`). Normalization is shared with the server through `server/invidiousShared.ts`, so both paths return the same data. After one server failure the browser path is tried first for five minutes.
+
 ## GitHub and Vercel
 
 Create a GitHub repository, add this project as its contents, and push the default branch. In Vercel, import the repository and deploy without API-key environment variables. The function runtime is pinned to Node.js 24.x, which is available on Vercel and remains a supported LTS line. The server-side mirror directory is public and requires no credential. Users can select **Automatic — fastest healthy mirror** or pin one of the currently healthy discovered mirrors from the pipeline settings control.

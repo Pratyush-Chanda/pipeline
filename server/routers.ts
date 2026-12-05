@@ -1,7 +1,10 @@
 import { isIP } from "node:net";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { normalizeMediaUrls, normalizeSearchResults } from "./invidiousShared.js";
 import { publicProcedure, router } from "./_core/trpc.js";
+
+export { normalizeMediaUrls, normalizeSearchResults };
 
 type Mirror = {
   name: string;
@@ -373,28 +376,6 @@ export async function requestWithFallback<T>(
   );
 }
 
-export function normalizeMediaUrls<T>(value: T, mirrorUri: string): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => normalizeMediaUrls(item, mirrorUri)) as T;
-  }
-  if (!value || typeof value !== "object") return value;
-
-  const result = { ...(value as Record<string, unknown>) };
-  for (const [key, item] of Object.entries(result)) {
-    if (
-      typeof item === "string" &&
-      ["url", "hlsUrl", "dashUrl", "thumbnail", "playlistThumbnail"].includes(key) &&
-      item.startsWith("/")
-    ) {
-      result[key] = new URL(item, mirrorUri).toString();
-    } else if (item && typeof item === "object") {
-      result[key] = normalizeMediaUrls(item, mirrorUri);
-    }
-  }
-
-  return result as T;
-}
-
 async function invidious<T>(
   path: string,
   params?: Record<string, string | number | undefined>,
@@ -458,28 +439,6 @@ function isUnsupportedTypedSearch(error: unknown): boolean {
         (item.status === 400 || item.status === 422),
     )
   );
-}
-
-export function normalizeSearchResults(items: unknown[]): unknown[] {
-  return items
-    .filter((item) => item && typeof item === "object")
-    .map((item) => {
-      const value = { ...(item as Record<string, unknown>) };
-      if (!value.type) {
-        value.type = value.playlistId
-          ? "playlist"
-          : value.authorId && !value.videoId
-            ? "channel"
-            : "video";
-      }
-      if (value.type === "channel" && !value.title && value.author) {
-        value.title = value.author;
-      }
-      if (value.type === "playlist" && !value.title && value.playlistTitle) {
-        value.title = value.playlistTitle;
-      }
-      return value;
-    });
 }
 
 export async function searchInvidious(
