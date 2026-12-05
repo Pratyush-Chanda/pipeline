@@ -2,14 +2,20 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const vercelConfig = JSON.parse(
-  readFileSync(fileURLToPath(new URL("../vercel.json", import.meta.url)), "utf8"),
-) as {
+const readJson = (relativePath: string) =>
+  JSON.parse(
+    readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8"),
+  ) as Record<string, any>;
 
+const vercelConfig = readJson("../vercel.json") as {
   buildCommand?: string;
   outputDirectory?: string;
   rewrites?: Array<{ source?: string; destination?: string }>;
   functions?: Record<string, { runtime?: string; maxDuration?: number }>;
+};
+
+const packageConfig = readJson("../package.json") as {
+  engines?: { node?: string };
 };
 
 const apiEntry = readFileSync(
@@ -36,8 +42,9 @@ describe("Vercel static deployment configuration", () => {
     expect(apiEntry).toContain('app.disable("x-powered-by")');
   });
 
-  it("registers the same-origin tRPC backend function", () => {
-    expect(vercelConfig.functions?.["api/index.ts"]?.runtime).toBe("nodejs24.x");
+  it("uses the built-in Node runtime with the version pinned by package.json", () => {
+    expect(packageConfig.engines?.node).toBe("24.x");
+    expect(vercelConfig.functions?.["api/index.ts"]?.runtime).toBeUndefined();
     expect(vercelConfig.functions?.["api/index.ts"]?.maxDuration).toBe(60);
     expect(vercelConfig.rewrites).toContainEqual({
       source: "/api/trpc",
