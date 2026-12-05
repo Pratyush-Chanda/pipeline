@@ -23,6 +23,15 @@ const apiEntry = readFileSync(
   "utf8",
 );
 
+const serverRuntimeModules = [
+  "../server/routers.ts",
+  "../server/_core/trpc.ts",
+  "../server/_core/sdk.ts",
+  "../server/_core/oauth.ts",
+].map((relativePath) =>
+  readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8"),
+);
+
 describe("Vercel deployment configuration", () => {
   it("builds and serves the Vite client output", () => {
     expect(vercelConfig.buildCommand).toBe("pnpm build:client");
@@ -50,5 +59,11 @@ describe("Vercel deployment configuration", () => {
     expect(packageConfig.engines?.node).toBe("24.x");
     expect(vercelConfig.functions?.["api/trpc/[procedure].ts"]?.runtime).toBeUndefined();
     expect(vercelConfig.functions?.["api/trpc/[procedure].ts"]?.maxDuration).toBe(60);
+  });
+
+  it("does not use tsconfig path aliases in the server runtime import graph", () => {
+    for (const source of serverRuntimeModules) {
+      expect(source).not.toMatch(/from\\s+["']@shared\\//);
+    }
   });
 });
