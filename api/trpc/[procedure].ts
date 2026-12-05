@@ -1,8 +1,8 @@
 import express from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { appRouter } from "../../../server/routers";
-import { createContext } from "../../../server/_core/context";
-import { createCorsMiddleware } from "../../../server/_core/cors";
+import { appRouter } from "../../server/routers";
+import { createContext } from "../../server/_core/context";
+import { createCorsMiddleware } from "../../server/_core/cors";
 
 const app = express();
 
