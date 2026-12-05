@@ -1,10 +1,15 @@
 # Vercel routing notes
 
-The live browser test of `https://pipeline-manus.vercel.app/api/trpc/invidious.popular?...` returned HTTP 404 `NOT_FOUND` after both a root dynamic function and a nested `api/trpc/[...path].ts` function were deployed. Before the route fixes, the same URL returned HTTP 200 `text/html` containing `index.html`, proving the SPA rewrite intercepted API requests.
+The deployment uses one dynamic function plus a static SPA shell:
 
-Vercel documentation consulted: https://vercel.com/docs/project-configuration/vercel-json
+- `api/trpc/[procedure].ts` is an Express app that mounts the tRPC router at `/api/trpc`. Vercel discovers functions in the root `api` directory, and the bracketed filename keeps the procedure segment (for example `/api/trpc/invidious.popular`) intact. `maxDuration` is set to 60 seconds in `vercel.json`.
+- `vercel.json` builds only the client (`pnpm build:client`) into `dist/public` and rewrites every path that does **not** start with `api` to `/index.html`, so client-side routes work on refresh while API requests reach the function.
 
-Relevant documented facts from that page: Vercel Functions are discovered from a root `api` directory; the `functions` property accepts glob keys such as `api/*.js` and `api/**/*.ts`; `rewrites` are configured separately; and the `functions` property cannot be combined with legacy `builds`. The current fallback approach is a concrete `api/index.ts` function plus explicit rewrites from `/api/trpc` and `/api/trpc/:path*` to `/api`, followed by a non-API SPA fallback.
+## History
 
-Vercel Vite documentation consulted: https://vercel.com/docs/frameworks/frontend/vite
-It documents Vite SPA rewrites to `/index.html` and points to Vercel Functions for server-side routes.
+An earlier attempt used a catch-all rewrite (`/(.*)` → `/index.html`). That rewrite intercepted `/api/trpc/...` and returned the SPA HTML with HTTP 200 instead of JSON. Root-level and `api/trpc/[...path].ts` function layouts also returned 404 `NOT_FOUND` on the live deployment. The current layout (dynamic `[procedure].ts` plus the negative-lookahead rewrite) is what `server/vercel.config.test.ts` pins down.
+
+## References
+
+- https://vercel.com/docs/project-configuration/vercel-json (`functions` globs, `rewrites`; `functions` cannot be combined with legacy `builds`)
+- https://vercel.com/docs/frameworks/frontend/vite (SPA rewrites to `/index.html`)

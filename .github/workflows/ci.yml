@@ -46,4 +46,4 @@ jobs:
         run: pnpm build
 
       - name: Build GitHub Pages client
-        run: GITHUB_PAGES=true pnpm build:client
+        run: pnpm build:pages

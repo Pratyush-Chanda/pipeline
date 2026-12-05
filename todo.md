@@ -1,8 +1,8 @@
 # Project TODO
 
 - [x] Establish the YouTube-inspired visual system: responsive layout, typography, color tokens, motion, focus states, and accessible contrast.
-- [x] Build the global application shell with top search, responsive sidebar, mobile navigation, account-sync status, and route-aware active states.
-- [x] Add server-side tRPC Invidious proxy procedures that read `INVIDIOUS_API` only on the server and normalize upstream errors.
+- [x] Build the global application shell with top search, responsive sidebar, mobile navigation, local-only status, and route-aware active states.
+- [x] Add server-side tRPC Invidious proxy procedures and normalize upstream errors (superseded: `INVIDIOUS_API` is no longer used; mirrors are discovered automatically).
 - [x] Add the home feed with popular/trending videos and category navigation sourced from Invidious.
 - [x] Add URL-driven video search with results, functional type filters, page navigation, loading, empty, and error states.
 - [x] Add watch pages with embedded playback, metadata, channel details, expandable description, actions, and related videos.
@@ -11,7 +11,7 @@
 - [x] Add local subscriptions and watch-history controls with persistence and clear no-account-sync messaging.
 - [x] Add reusable video cards, list rows, skeletons, empty states, error states, and responsive media layouts.
 - [x] Add Vercel configuration guidance, GitHub setup documentation, and API behavior notes.
-- [x] Document `INVIDIOUS_API` through the project’s environment-secret flow; the user must supply the instance URL in Vercel because the secret request was declined.
+- [x] ~~Document `INVIDIOUS_API`~~ Obsolete: no environment variable is required; see the README.
 - [x] Add/update Vitest coverage for the Invidious proxy contract and key frontend state helpers.
 - [x] Run typecheck, tests, build, and responsive visual verification; resolve any issues found.
 - [x] Save the completed project checkpoint for repository use.
@@ -206,3 +206,13 @@
 - [x] Upgrade the Vercel function runtime and project engine requirement to Node.js 24.x.
 - [x] Add automated CI for type checking, tests, server/client production builds, and GitHub Pages client builds.
 - [ ] Verify Vercel production API, mirror discovery, search, and playback in a live browser after deployment.
+
+## Audit fixes
+
+- [x] Stop sending credentialed cross-origin requests (CORS never allowed credentials, so Pages → server calls were blocked).
+- [x] Read `q`, `tab`, `type` and `page` with wouter's `useSearch()` (`useLocation()` is pathname-only, so search and tabs never worked).
+- [x] Give the router the Pages base path and make `NotFound` reachable for unknown paths.
+- [x] Guard `localStorage` access and validate the stored server origin.
+- [x] Remove unused Manus-template backend (OAuth, sessions, DB, S3/LLM helpers) and its dependencies.
+- [x] Use `cross-env` so dev/build scripts work on Windows; add `pnpm build:pages`.
+- [x] Typecheck test files; drop stale aliases and placeholder comments.

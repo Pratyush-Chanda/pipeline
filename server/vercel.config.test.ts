@@ -26,8 +26,6 @@ const apiEntry = readFileSync(
 const serverRuntimeModules = [
   "../server/routers.ts",
   "../server/_core/trpc.ts",
-  "../server/_core/sdk.ts",
-  "../server/_core/oauth.ts",
 ].map((relativePath) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8"),
 );

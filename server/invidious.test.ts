@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { appRouter, fetchWithTimeout, normalizeSearchResults, parseMirrorRow, rankMirrors, requestWithFallback, resetMirrorCaches, searchInvidious, normalizeMirrorUri } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
-const context = { user: null, req: {} as TrpcContext["req"], res: {} as TrpcContext["res"] } satisfies TrpcContext;
+const context = { req: {} as TrpcContext["req"], res: {} as TrpcContext["res"] } satisfies TrpcContext;
 
 describe("invidious mirror proxy", () => {
   it("uses an AbortSignal timeout that remains attached to the request for upstream requests", async () => {
