@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm build:client",
+  "buildCommand": "pnpm build:api && pnpm build:client",
   "outputDirectory": "dist/public",
   "functions": {
-    "api/trpc/[procedure].ts": {
+    "api/trpc/[procedure].js": {
       "maxDuration": 60
     }
   },

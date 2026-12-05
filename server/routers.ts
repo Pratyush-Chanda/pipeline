@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./_core/trpc.js";
 
 type Mirror = {
   name: string;

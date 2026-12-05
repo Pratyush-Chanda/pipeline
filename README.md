@@ -10,7 +10,7 @@ The watch page prefers direct media returned by Invidious and falls back only to
 
 ## Local setup
 
-Use Node.js 24.x and pnpm 10.x (`pnpm dev` and the build scripts use `cross-env`, so they also work in native Windows shells). Install dependencies with `pnpm install`, then start the app with `pnpm dev`. No API key or `INVIDIOUS_API` value is required. The server automatically discovers public mirrors and falls back to a healthy candidate when the preferred mirror cannot respond. Run `pnpm check`, `pnpm test`, and `pnpm build` before committing changes.
+Use Node.js 24.x and pnpm 10.x (`pnpm dev` and the build scripts use `cross-env`, so they also work in native Windows shells). Install dependencies with `pnpm install`, then start the app with `pnpm dev`. No API key or `INVIDIOUS_API` value is required. The server automatically discovers public mirrors and falls back to a healthy candidate when the preferred mirror cannot respond. After changing anything under `server/`, run `pnpm build:api` to regenerate the committed Vercel function bundle (`api/trpc/[procedure].js`). Run `pnpm check`, `pnpm test`, and `pnpm build` before committing changes.
 
 ## GitHub and Vercel
 

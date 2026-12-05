@@ -14,7 +14,8 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "build:pages": "cross-env GITHUB_PAGES=true vite build"
+    "build:pages": "cross-env GITHUB_PAGES=true vite build",
+    "build:api": "esbuild server/vercel-handler.ts --bundle --platform=node --format=esm --packages=external --outfile=\"api/trpc/[procedure].js\""
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

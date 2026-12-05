@@ -19,7 +19,12 @@ const packageConfig = readJson("../package.json") as {
 };
 
 const apiEntry = readFileSync(
-  fileURLToPath(new URL("../api/trpc/[procedure].ts", import.meta.url)),
+  fileURLToPath(new URL("./vercel-handler.ts", import.meta.url)),
+  "utf8",
+);
+
+const bundledFunction = readFileSync(
+  fileURLToPath(new URL("../api/trpc/[procedure].js", import.meta.url)),
   "utf8",
 );
 
@@ -32,7 +37,7 @@ const serverRuntimeModules = [
 
 describe("Vercel deployment configuration", () => {
   it("builds and serves the Vite client output", () => {
-    expect(vercelConfig.buildCommand).toBe("pnpm build:client");
+    expect(vercelConfig.buildCommand).toBe("pnpm build:api && pnpm build:client");
     expect(vercelConfig.outputDirectory).toBe("dist/public");
   });
 
@@ -55,8 +60,8 @@ describe("Vercel deployment configuration", () => {
 
   it("uses a dynamic Vercel function so procedure paths are preserved", () => {
     expect(packageConfig.engines?.node).toBe("24.x");
-    expect(vercelConfig.functions?.["api/trpc/[procedure].ts"]?.runtime).toBeUndefined();
-    expect(vercelConfig.functions?.["api/trpc/[procedure].ts"]?.maxDuration).toBe(60);
+    expect(vercelConfig.functions?.["api/trpc/[procedure].js"]?.runtime).toBeUndefined();
+    expect(vercelConfig.functions?.["api/trpc/[procedure].js"]?.maxDuration).toBe(60);
   });
 
   it("does not use tsconfig path aliases in the server runtime import graph", () => {
@@ -64,5 +69,13 @@ describe("Vercel deployment configuration", () => {
       expect(source).not.toContain('from "@shared/');
       expect(source).not.toContain("from '@shared/");
     }
+  });
+
+  it("ships the function as one bundle with no relative imports", () => {
+    // Vercel runs the file as strict Node ESM; an extensionless or missing
+    // relative import crashes the function at load (ERR_MODULE_NOT_FOUND).
+    expect(bundledFunction).toContain("export {");
+    expect(bundledFunction).not.toMatch(/from\s+["']\.{1,2}\//);
+    expect(bundledFunction).not.toMatch(/import\(["']\.{1,2}\//);
   });
 });

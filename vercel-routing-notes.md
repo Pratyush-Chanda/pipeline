@@ -2,8 +2,8 @@
 
 The deployment uses one dynamic function plus a static SPA shell:
 
-- `api/trpc/[procedure].ts` is an Express app that mounts the tRPC router at `/api/trpc`. Vercel discovers functions in the root `api` directory, and the bracketed filename keeps the procedure segment (for example `/api/trpc/invidious.popular`) intact. `maxDuration` is set to 60 seconds in `vercel.json`.
-- `vercel.json` builds only the client (`pnpm build:client`) into `dist/public` and rewrites every path that does **not** start with `api` to `/index.html`, so client-side routes work on refresh while API requests reach the function.
+- `api/trpc/[procedure].js` is a **generated, committed bundle** of `server/vercel-handler.ts` (an Express app that mounts the tRPC router at `/api/trpc`). Regenerate it with `pnpm build:api` after changing anything under `server/`; the Vercel build command also runs it. It is bundled because Vercel runs the function as strict Node ESM, where extensionless relative imports fail with `ERR_MODULE_NOT_FOUND` (this crashed the function in production). Vercel discovers functions in the root `api` directory, and the bracketed filename keeps the procedure segment (for example `/api/trpc/invidious.popular`) intact. `maxDuration` is set to 60 seconds in `vercel.json`.
+- `vercel.json` builds the function bundle and the client (`pnpm build:api && pnpm build:client`) into `dist/public` and rewrites every path that does **not** start with `api` to `/index.html`, so client-side routes work on refresh while API requests reach the function.
 
 ## History
 
