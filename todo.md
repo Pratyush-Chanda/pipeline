@@ -194,3 +194,15 @@
 - [x] Use a concrete top-level `/api/index.ts` Vercel function plus explicit `/api/trpc` rewrites if nested function routing remains unavailable.
 - [x] Replace direct `AbortSignal.timeout` calls in Invidious proxy requests with a runtime-safe AbortController timeout helper for Vercel Node execution.
 - [x] Pin the Vercel function to a Node runtime with built-in fetch support and add regression coverage for the timeout helper.
+
+
+## Security and runtime hardening (December 2026)
+
+- [x] Restrict mirror requests to normalized HTTPS origins present in the live Invidious directory.
+- [x] Reject mirror redirects, local/IP-literal targets, credentials, paths, queries, and fragments.
+- [x] Bound directory and API JSON response sizes and keep request cancellation active while reading response bodies.
+- [x] Avoid retrying typed video searches for unrelated network or server failures.\n- [x] Add an explicit CORS allowlist for the project Pages origin and configurable custom HTTPS origins.\n- [x] Disable Express fingerprint headers.
+- [x] Remove arbitrary mirror URL entry from settings; pin only currently discovered mirrors.
+- [x] Upgrade the Vercel function runtime and project engine requirement to Node.js 24.x.
+- [x] Add automated CI for type checking, tests, server/client production builds, and GitHub Pages client builds.
+- [ ] Verify Vercel production API, mirror discovery, search, and playback in a live browser after deployment.
