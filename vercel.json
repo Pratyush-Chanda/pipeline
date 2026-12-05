@@ -4,13 +4,21 @@
   "outputDirectory": "dist/public",
   "functions": {
     "api/index.ts": {
-      "runtime": "nodejs24.x",
       "maxDuration": 60
     }
   },
   "rewrites": [
-    { "source": "/api/trpc", "destination": "/api" },
-    { "source": "/api/trpc/:path*", "destination": "/api" },
-    { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
+    {
+      "source": "/api/trpc",
+      "destination": "/api"
+    },
+    {
+      "source": "/api/trpc/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api(?:/|$)).*)",
+      "destination": "/index.html"
+    }
   ]
 }
